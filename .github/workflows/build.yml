@@ -1,0 +1,41 @@
+name: Build SO
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Siapkan SDK AML
+        run: |
+          git clone --depth 1 https://github.com/RusJJ/AndroidModLoader sdk
+          H=$(find sdk -name amlmod.h | head -n 1)
+          test -n "$H"
+          mkdir -p jni
+          cp -r "$(dirname "$H")" jni/mod
+          cp main.cpp jni/
+
+      - name: Buat file build
+        run: |
+          printf '%s\n' \
+            'LOCAL_PATH := $(call my-dir)' \
+            'include $(CLEAR_VARS)' \
+            'LOCAL_MODULE := wasdanalog' \
+            'LOCAL_SRC_FILES := main.cpp $(patsubst $(LOCAL_PATH)/%,%,$(wildcard $(LOCAL_PATH)/mod/logger.cpp))' \
+            'LOCAL_C_INCLUDES := $(LOCAL_PATH)' \
+            'LOCAL_CPPFLAGS := -std=c++17' \
+            'LOCAL_LDLIBS := -llog' \
+            'include $(BUILD_SHARED_LIBRARY)' > jni/Android.mk
+          printf '%s\n' \
+            'APP_ABI := armeabi-v7a' \
+            'APP_PLATFORM := android-21' \
+            'APP_STL := c++_static' > jni/Application.mk
+
+      - name: Compile
+        run: $ANDROID_NDK_LATEST_HOME/ndk-build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasdanalog-so
+          path: libs/armeabi-v7a/libwasdanalog.so
